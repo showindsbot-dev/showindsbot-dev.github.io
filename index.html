@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Grand Kitchen — OpenArt Director</title>
+<meta name="description" content="How AI video generation really works. A mental model by OpenArt.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #050507;
+  --surface: #0c0c12;
+  --border: #1a1a28;
+  --text: #f0f0f5;
+  --muted: #6b6b80;
+  --accent: #6366f1;
+  --accent-glow: rgba(99,102,241,0.15);
+  --gold: #f59e0b;
+  --red: #ef4444;
+  --green: #22c55e;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Space Grotesk', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+/* Smooth scroll reveal */
+.reveal { opacity: 0; transform: translateY(40px); transition: opacity 0.8s cubic-bezier(0.16,1,0.3,1), transform 0.8s cubic-bezier(0.16,1,0.3,1); }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* ===== HERO ===== */
+.hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 24px; position: relative; }
+.hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at 50% 30%, var(--accent-glow) 0%, transparent 60%); pointer-events: none; }
+.hero-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); border: 1px solid var(--border); padding: 8px 20px; border-radius: 100px; margin-bottom: 40px; display: inline-block; }
+.hero h1 { font-size: clamp(48px, 8vw, 120px); font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; max-width: 900px; }
+.hero h1 .emoji { font-size: 0.85em; }
+.hero .tagline { font-size: clamp(16px, 2.5vw, 22px); color: var(--muted); max-width: 600px; margin-top: 24px; line-height: 1.6; font-weight: 300; }
+
+/* Language toggle */
+.lang-switch { position: fixed; top: 24px; right: 24px; z-index: 100; display: flex; border-radius: 100px; overflow: hidden; border: 1px solid var(--border); backdrop-filter: blur(20px); background: rgba(12,12,18,0.8); }
+.lang-switch button { padding: 8px 16px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; font-family: 'Space Grotesk', sans-serif; transition: all 0.3s; }
+.lang-switch button.active { background: var(--accent); color: #fff; }
+.lang-switch button:not(.active) { background: transparent; color: var(--muted); }
+
+.zh { display: none; } body.show-zh .zh { display: block; } body.show-zh .en { display: none; }
+
+/* ===== SECTIONS ===== */
+section { padding: 120px 24px; max-width: 1000px; margin: 0 auto; }
+.section-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+section h2 { font-size: clamp(32px, 5vw, 56px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 24px; }
+section .desc { font-size: 18px; color: var(--muted); line-height: 1.7; max-width: 700px; font-weight: 300; }
+
+/* ===== TRUTH CARD ===== */
+.truth-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: clamp(32px, 5vw, 64px); position: relative; overflow: hidden; margin: 60px 0; }
+.truth-card::before { content: ''; position: absolute; top: -1px; left: 20%; right: 20%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.truth-card p { font-size: clamp(18px, 2.5vw, 24px); line-height: 1.8; color: rgba(240,240,245,0.85); }
+.truth-card strong { color: var(--gold); }
+.truth-card .highlight { color: var(--text); font-weight: 600; }
+
+/* ===== CONVEYOR ===== */
+.conveyor { display: flex; gap: 0; overflow-x: auto; padding: 40px 0; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+.conveyor::-webkit-scrollbar { height: 4px; }
+.conveyor::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.dish { min-width: 200px; scroll-snap-align: start; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; position: relative; flex-shrink: 0; margin-right: -1px; transition: all 0.3s; }
+.dish:hover { border-color: var(--gold); transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.3); z-index: 2; }
+.dish-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); letter-spacing: 2px; margin-bottom: 8px; }
+.dish-icon { font-size: 32px; margin-bottom: 12px; }
+.dish-items { font-size: 12px; color: var(--muted); line-height: 1.8; }
+.dish-items span { display: block; }
+.dish-wall { position: absolute; right: -2px; top: 20%; height: 60%; width: 3px; background: var(--red); border-radius: 2px; z-index: 3; }
+.dish.shared { border-color: var(--gold); }
+.dish.shared .dish-num { color: var(--gold); }
+.wall-note { text-align: center; font-size: 12px; color: var(--red); margin-top: 12px; font-family: 'JetBrains Mono', monospace; letter-spacing: 1px; }
+
+/* ===== STATIONS ===== */
+.station-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; margin-bottom: 16px; display: flex; gap: 24px; align-items: flex-start; transition: all 0.3s; }
+.station-card:hover { border-color: rgba(99,102,241,0.3); transform: translateX(4px); }
+.station-icon { font-size: 36px; min-width: 48px; text-align: center; }
+.station-body { flex: 1; }
+.station-name { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.station-desc { font-size: 14px; color: var(--muted); line-height: 1.7; }
+.station-output { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--green); margin-top: 12px; }
+
+/* ===== RULES (DO/DONT) ===== */
+.rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
+.rule-card { border-radius: 20px; padding: 32px; }
+.rule-card.bad { background: linear-gradient(135deg, #110a0a, #0c0c12); border: 1px solid rgba(239,68,68,0.2); }
+.rule-card.good { background: linear-gradient(135deg, #0a110a, #0c0c12); border: 1px solid rgba(34,197,94,0.2); }
+.rule-label { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+.rule-card.bad .rule-label { color: var(--red); }
+.rule-card.good .rule-label { color: var(--green); }
+.rule-item { font-size: 14px; color: var(--muted); line-height: 1.8; padding: 8px 0; }
+.rule-item strong { color: rgba(240,240,245,0.7); }
+
+/* ===== INSIGHT ===== */
+.insight-card { background: var(--surface); border-radius: 24px; padding: 40px; border-left: 3px solid var(--accent); margin: 60px 0; }
+.insight-card p { font-size: 16px; line-height: 1.8; color: rgba(240,240,245,0.8); }
+.insight-card strong { color: #a5b4fc; }
+
+/* ===== FINAL ===== */
+.final { text-align: center; padding: 160px 24px; position: relative; }
+.final::before { content: ''; position: absolute; bottom: 0; left: 0; right: 0; top: 50%; background: radial-gradient(ellipse at 50% 100%, rgba(34,197,94,0.08) 0%, transparent 60%); pointer-events: none; }
+.final h2 { font-size: clamp(28px, 4vw, 44px); font-weight: 600; max-width: 700px; margin: 0 auto 24px; line-height: 1.4; }
+.final p { font-size: 18px; color: var(--muted); line-height: 1.8; max-width: 600px; margin: 0 auto; }
+.final strong { color: var(--green); }
+
+.footer { text-align: center; padding: 40px; font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace; letter-spacing: 1px; }
+
+@media (max-width: 768px) {
+  .rules-grid { grid-template-columns: 1fr; }
+  .station-card { flex-direction: column; gap: 12px; }
+  section { padding: 80px 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Language toggle -->
+<div class="lang-switch">
+  <button class="active" onclick="setLang('en')">EN</button>
+  <button onclick="setLang('zh')">中文</button>
+</div>
+
+<!-- ===== HERO ===== -->
+<div class="hero">
+  <div class="hero-badge">OpenArt Director · Mental Model</div>
+  <h1>
+    <div class="en">The Grand<br>Kitchen <span class="emoji">👨‍🍳</span></div>
+    <div class="zh">大厨房 <span class="emoji">👨‍🍳</span></div>
+  </h1>
+  <p class="tagline">
+    <span class="en">How AI video generation really works.<br>A story about sealed dishes, shared pans, and one cohesive meal.</span>
+    <span class="zh">AI 视频生成的真实工作原理。<br>关于密封的菜、共用的锅、和一顿连贯的饭的故事。</span>
+  </p>
+</div>
+
+<!-- ===== THE TRUTH ===== -->
+<section>
+  <div class="reveal">
+    <div class="section-label">The Core Truth</div>
+    <div class="truth-card">
+      <div class="en"><p>
+        We're running a <strong>high-end tasting menu restaurant</strong>.<br><br>
+        The back kitchen has specialized stations — each prepares a different component.
+        These components are assembled into <span class="highlight">individual dishes</span> (= API calls).
+        The dishes are served in sequence to form <span class="highlight">one complete meal</span> (= final video).<br><br>
+        But here's the catch: each dish is cooked in a <strong>sealed station</strong>.
+        The cook can't taste the previous dish. Can't see it. Doesn't know it exists.<br><br>
+        <span class="highlight">Coherence comes from the prep, not the cooking.</span>
+      </p></div>
+      <div class="zh"><p>
+        我们在经营一家<strong>高端品鉴菜餐厅</strong>。<br><br>
+        后厨有专门的工位——每个工位准备不同的组件。这些组件被组装成<span class="highlight">一道道菜</span>（= API 调用）。这些菜按顺序端上桌，组成<span class="highlight">一整套完整的菜</span>（= 最终视频）。<br><br>
+        难点在于：每道菜是在<strong>密封工位</strong>里做的。厨师尝不到上一道菜。看不到。不知道它的存在。<br><br>
+        <span class="highlight">连贯性来自备料阶段，不是烹饪阶段。</span>
+      </p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== LAYER 1: BACK KITCHEN ===== -->
+<section>
+  <div class="reveal">
+    <div class="section-label">Layer 1</div>
+    <h2>
+      <span class="en">The Back Kitchen 🏗️</span>
+      <span class="zh">后厨 🏗️</span>
+    </h2>
+    <p class="desc">
+      <span class="en">Different stations prepare different components. Each station's output feeds into the final dish assembly.</span>
+      <span class="zh">不同工位准备不同组件。每个工位的产出被送到最终的装盘环节。</span>
+    </p>
+  </div>
+
+  <div class="reveal" style="transition-delay:0.1s;">
+    <div class="station-card">
+      <div class="station-icon">💡</div>
+      <div class="station-body">
+        <div class="station-name">Creative Producer</div>
+        <div class="station-desc">
+          <span class="en">The <strong>head chef</strong> decides tonight's theme. "A 3-course intimate drama. Warm tones, quiet mood." Analyzes what the customer ordered.</span>
+          <span class="zh"><strong>主厨</strong>定今晚的主题。"一套 3 道菜的私密剧情。暖色调，安静氛围。"分析客人点了什么。</span>
+        </div>
+        <div class="station-output">→ Theme, concept, tone</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal" style="transition-delay:0.15s;">
+    <div class="station-card">
+      <div class="station-icon">📝</div>
+      <div class="station-body">
+        <div class="station-name">Screenwriter</div>
+        <div class="station-desc">
+          <span class="en">The <strong>menu designer</strong> writes the full tasting menu. Every course described: what ingredients, what flavor, what's the story. These descriptions become spec sheets for the ingredient prep team.</span>
+          <span class="zh"><strong>菜单设计师</strong>写完整的品鉴菜单。每道菜的描述：什么食材、什么味型、什么故事。这些描述成为食材准备团队的规格说明书。</span>
+        </div>
+        <div class="station-output">→ Complete menu, character specs, locations, dialogue</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal" style="transition-delay:0.2s;">
+    <div class="station-card">
+      <div class="station-icon">🌍</div>
+      <div class="station-body">
+        <div class="station-name">World Builder</div>
+        <div class="station-desc">
+          <span class="en">The <strong>ingredient prep team</strong>. Takes the spec sheets and produces standardized ingredients: photographs every protein from 4 angles, photographs every plate style, photographs every garnish. <strong>These photos ARE the ingredients.</strong></span>
+          <span class="zh"><strong>食材准备团队</strong>。拿到规格说明书，制作标准化食材：给每种蛋白质拍 4 个角度的照片，给每种盘碗拍照，给每种装饰拍照。<strong>这些照片就是食材。</strong></span>
+        </div>
+        <div class="station-output">→ Character images, scene images, prop images</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal" style="transition-delay:0.25s;">
+    <div class="station-card" style="border-color:rgba(245,158,11,0.3);">
+      <div class="station-icon">🎯</div>
+      <div class="station-body">
+        <div class="station-name" style="color:var(--gold);">Shot Planner — The Executive Chef</div>
+        <div class="station-desc">
+          <span class="en">The most critical role. Sees the menu AND the actual ingredients, then writes the <strong>exact recipe card for every dish</strong>. Decides which ingredients go where, which dishes share a pan. The recipe card is the final instruction — nothing changes after this.<br><br>Also picks which oven per dish (Kling for real-person, Seedance 2 for animation).</span>
+          <span class="zh">最关键的角色。同时看到菜单和实际食材，然后为每道菜写<strong>精确的菜谱卡</strong>。决定哪些食材放进哪道菜，哪些菜共用一口锅。菜谱卡是最终指令——之后不会再修改。<br><br>还选择每道菜用哪个烤箱（真人用 Kling，动画用 Seedance 2）。</span>
+        </div>
+        <div class="station-output">→ Final recipe cards (prompts) with exact ingredient lists per dish</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== LAYER 2: SEALED STATIONS ===== -->
+<section>
+  <div class="reveal">
+    <div class="section-label">Layer 2</div>
+    <h2>
+      <span class="en">Sealed Cooking Stations 🔥</span>
+      <span class="zh">密封烹饪工位 🔥</span>
+    </h2>
+    <p class="desc">
+      <span class="en">Each dish is cooked in isolation. The cook gets a sealed bag: ingredients + recipe card. That's all.</span>
+      <span class="zh">每道菜在隔离环境中制作。厨师拿到一个密封袋：食材 + 菜谱卡。仅此而已。</span>
+    </p>
+  </div>
+
+  <div class="reveal">
+    <div class="conveyor">
+      <div class="dish">
+        <div class="dish-num">DISH 01</div>
+        <div class="dish-icon">🍽️</div>
+        <div class="dish-items">
+          <span>🖼️ Platform scene</span>
+          <span>👤 Lin + Chen Mo</span>
+          <span>📝 Full recipe</span>
+        </div>
+        <div class="dish-wall"></div>
+      </div>
+      <div class="dish">
+        <div class="dish-num">DISH 02</div>
+        <div class="dish-icon">🍽️</div>
+        <div class="dish-items">
+          <span>🖼️ Train interior</span>
+          <span>👤 Lin + Chen Mo</span>
+          <span>📝 Full recipe</span>
+        </div>
+        <div class="dish-wall"></div>
+      </div>
+      <div class="dish shared">
+        <div class="dish-num">DISH 03 — SHARED PAN</div>
+        <div class="dish-icon">🍽️🍽️🍽️</div>
+        <div class="dish-items">
+          <span>🖼️ Night bench</span>
+          <span>👤 Lin + Chen Mo</span>
+          <span>📝 3 segments in 1 call</span>
+        </div>
+        <div class="dish-wall"></div>
+      </div>
+      <div class="dish">
+        <div class="dish-num">DISH 04</div>
+        <div class="dish-icon">🍽️</div>
+        <div class="dish-items">
+          <span>🖼️ Empty carriage</span>
+          <span>👤 Lin + Chen Mo</span>
+          <span>📝 Full recipe</span>
+        </div>
+        <div class="dish-wall"></div>
+      </div>
+      <div class="dish shared">
+        <div class="dish-num">DISH 05 — SHARED PAN</div>
+        <div class="dish-icon">🍽️🍽️🍽️</div>
+        <div class="dish-items">
+          <span>🖼️ Carriage close</span>
+          <span>👤 Lin + Chen Mo</span>
+          <span>📝 "Seventy-three."</span>
+        </div>
+        <div class="dish-wall"></div>
+      </div>
+      <div class="dish" style="opacity:0.4;">
+        <div class="dish-num">DISH 06–11</div>
+        <div class="dish-icon">🍽️</div>
+        <div class="dish-items"><span>...</span></div>
+      </div>
+    </div>
+    <div class="wall-note">🧱 RED LINES = WALLS · EACH COOK CAN ONLY SEE THEIR OWN BAG</div>
+  </div>
+
+  <div class="reveal">
+    <div class="insight-card">
+      <div class="en"><p>
+        <strong>🍽️ The Shared Pan — our best trick.</strong><br><br>
+        Some dishes can be cooked in one pan with dividers. Ingredients stay in the same pan, so flavors naturally blend — the cook maintains consistency across segments because it's all one cooking session. Grouping the right dishes together is the single highest-leverage decision in the whole kitchen.
+      </p></div>
+      <div class="zh"><p>
+        <strong>🍽️ 共锅——我们最强的武器。</strong><br><br>
+        有些菜可以在一口带隔板的锅里一起做。食材在同一口锅里，味道自然融合——厨师在段落之间自动保持一致，因为这是同一次烹饪。把正确的菜分到同一口锅里，是整个厨房里最影响质量的决策。
+      </p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== LAYER 3: THE TABLE ===== -->
+<section>
+  <div class="reveal">
+    <div class="section-label">Layer 3</div>
+    <h2>
+      <span class="en">The Tasting Table 🍽️</span>
+      <span class="zh">品鉴桌 🍽️</span>
+    </h2>
+  </div>
+
+  <div class="reveal">
+    <div class="station-card">
+      <div class="station-icon">✂️</div>
+      <div class="station-body">
+        <div class="station-name">Editor</div>
+        <div class="station-desc">
+          <span class="en">Lines up all dishes in the right order. Makes transitions between courses smooth.</span>
+          <span class="zh">把所有菜按顺序摆上桌。确保道与道之间的过渡平滑。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal">
+    <div class="station-card">
+      <div class="station-icon">🔊</div>
+      <div class="station-body">
+        <div class="station-name">Sound Designer</div>
+        <div class="station-desc">
+          <span class="en">Adds finishing touches: background music, subtitles, final audio mix. Serves the complete meal.</span>
+          <span class="zh">加最后的点缀：背景音乐、字幕、最终混音。上菜。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== THE RULES ===== -->
+<section>
+  <div class="reveal">
+    <div class="section-label">The Rules</div>
+    <h2>
+      <span class="en">Kitchen Laws 📏</span>
+      <span class="zh">厨房法则 📏</span>
+    </h2>
+  </div>
+
+  <div class="reveal">
+    <div class="rules-grid">
+      <div class="rule-card bad">
+        <div class="rule-label">
+          <span class="en">❌ You can't do this</span>
+          <span class="zh">❌ 这些做不到</span>
+        </div>
+        <div class="en">
+          <div class="rule-item">🚫 "Same flavor as dish 3" — <strong>cook hasn't tasted dish 3</strong></div>
+          <div class="rule-item">🚫 "Keep the lighting" — <strong>cook didn't see it</strong></div>
+          <div class="rule-item">🚫 "Character on the left" — <strong>unless the photo shows it</strong></div>
+          <div class="rule-item">🚫 Sichuan → French → Italian — <strong>the critic will notice</strong></div>
+        </div>
+        <div class="zh">
+          <div class="rule-item">🚫 "和第 3 道一样" — <strong>厨师没尝过</strong></div>
+          <div class="rule-item">🚫 "保持灯光" — <strong>厨师没看过</strong></div>
+          <div class="rule-item">🚫 "角色在左边" — <strong>除非照片显示在左边</strong></div>
+          <div class="rule-item">🚫 川菜→法餐→意大利 — <strong>评论家会察觉</strong></div>
+        </div>
+      </div>
+      <div class="rule-card good">
+        <div class="rule-label">
+          <span class="en">✅ This is how you win</span>
+          <span class="zh">✅ 这样才能赢</span>
+        </div>
+        <div class="en">
+          <div class="rule-item">✅ Same scene photos → <strong>same world</strong></div>
+          <div class="rule-item">✅ Same character photos → <strong>same person</strong></div>
+          <div class="rule-item">✅ Every recipe self-contained → <strong>all info in the bag</strong></div>
+          <div class="rule-item">✅ Continuity dishes share a pan → <strong>natural consistency</strong></div>
+          <div class="rule-item">✅ Same seasoning everywhere → <strong>one cohesive meal</strong></div>
+        </div>
+        <div class="zh">
+          <div class="rule-item">✅ 同样的场景照片 → <strong>同一个世界</strong></div>
+          <div class="rule-item">✅ 同样的角色照片 → <strong>同一个人</strong></div>
+          <div class="rule-item">✅ 每份菜谱自包含 → <strong>所有信息在袋子里</strong></div>
+          <div class="rule-item">✅ 连贯的菜共用一口锅 → <strong>天然一致</strong></div>
+          <div class="rule-item">✅ 同样的调味 → <strong>一整套统一的菜</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FINAL ===== -->
+<div class="final reveal">
+  <div class="en">
+    <h2>The quality of the meal is decided<br><strong>before the oven turns on.</strong></h2>
+    <p>Make sure every sealed bag has <strong>the right ingredients</strong>, <strong>the right recipe</strong>, and <strong>the right flavor profile</strong> — so when the critic eats the full meal, it tastes like <strong>one kitchen, one vision, one story</strong>.</p>
+  </div>
+  <div class="zh">
+    <h2>这顿饭的质量<br><strong>在烤箱打开之前就决定了。</strong></h2>
+    <p>确保每个密封袋里有<strong>正确的食材</strong>、<strong>正确的菜谱</strong>、<strong>正确的味型</strong>——这样当评论家品尝整套菜时，尝起来像是<strong>一个厨房、一个愿景、一个故事</strong>。</p>
+  </div>
+</div>
+
+<div class="footer">OpenArt Director · 2026</div>
+
+<script>
+// Language toggle
+function setLang(lang) {
+  document.body.classList.toggle('show-zh', lang === 'zh');
+  document.querySelectorAll('.lang-switch button').forEach(b => {
+    b.classList.toggle('active', (lang === 'zh' && b.textContent === '中文') || (lang === 'en' && b.textContent === 'EN'));
+  });
+}
+
+// Scroll reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
